@@ -1,0 +1,5 @@
+export { default as HeroSection } from './HeroSection'
+export { default as ProductGridSection } from './ProductGridSection'
+export { default as CategoryGridSection } from './CategoryGridSection'
+export { default as BannerSection } from './BannerSection'
+export { default as FooterSection } from './FooterSection'

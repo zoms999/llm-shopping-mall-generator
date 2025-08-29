@@ -1,0 +1,160 @@
+{
+  "mcpServers": {
+    "server-sequential-thinking": {
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@smithery/cli@latest",
+        "run",
+        "@smithery-ai/server-sequential-thinking",
+        "--config",
+        "\"{}\""
+      ],
+      "disabled": false,
+      "autoApprove": [
+        "sequentialthinking"
+      ]
+    },
+    "context7": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@upstash/context7-mcp"
+      ],
+      "disabled": false,
+      "autoApprove": []
+    },
+    "fs": {
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@smithery/cli@latest",
+        "run",
+        "@bunasQ/fs",
+        "--key",
+        "bd1527ce-e8cb-40e0-a872-82b90b2e2b88"
+      ],
+      "disabled": false,
+      "autoApprove": []
+    },
+    "brave-search": {
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@smithery/cli@latest",
+        "run",
+        "@smithery-ai/brave-search",
+        "--key",
+        "4322e633-905c-4984-9bd5-b0ee3055d4d1"
+      ],
+      "disabled": false,
+      "autoApprove": []
+    },
+    "postgresql-mcp-server": {
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@smithery/cli@latest",
+        "run",
+        "@HenkDz/postgresql-mcp-server",
+        "--key",
+        "b1a7aff1-d24f-4790-9b08-2275c239f5a8"
+      ],
+      "disabled": false,
+      "autoApprove": []
+    },
+    "n8n-workflow-builder": {
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@smithery/cli@latest",
+        "run",
+        "@Jimmy974/n8n-workflow-builder",
+        "--key",
+        "b1a7aff1-d24f-4790-9b08-2275c239f5a8"
+      ],
+      "disabled": false,
+      "autoApprove": []
+    },
+    "postgres-mcp": {
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@smithery/cli@latest",
+        "run",
+        "@crystaldba/postgres-mcp",
+        "--key",
+        "b1a7aff1-d24f-4790-9b08-2275c239f5a8"
+      ],
+      "disabled": false,
+      "autoApprove": []
+    },
+    "n8n-assistant": {
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@smithery/cli@latest",
+        "run",
+        "@onurpolat05/n8n-assistant",
+        "--key",
+        "b1a7aff1-d24f-4790-9b08-2275c239f5a8"
+      ],
+      "disabled": false,
+      "autoApprove": []
+    },
+    "mcp-server-text-editor": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@smithery/cli@latest",
+        "run",
+        "@bhouston/mcp-server-text-editor",
+        "--key",
+        "b1a7aff1-d24f-4790-9b08-2275c239f5a8"
+      ],
+      "disabled": false,
+      "autoApprove": []
+    },
+    "raygun": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@raygun.io/mcp-server-raygun"
+      ],
+      "env": {
+        "RAYGUN_PAT_TOKEN": "your-pat-token-here"
+      },
+      "disabled": false,
+      "autoApprove": []
+    },
+    "cursor-talk-to-figma-mcp": {
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@smithery/cli@latest",
+        "run",
+        "@sonnylazuardi/cursor-talk-to-figma-mcp",
+        "--key",
+        "7f203c12-d54e-4088-8735-786b2d443f3d",
+        "--profile",
+        "literary-barnacle-asCdRd"
+      ]
+    }
+  }
+}
