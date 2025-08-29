@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth-config';
+import { authConfig } from '@/lib/auth-config';
 import { prisma } from '@/lib/prisma';
 
 export async function DELETE(
@@ -8,7 +8,7 @@ export async function DELETE(
   { params }: { params: { siteId: string; adminId: string } }
 ) {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getServerSession(authConfig);
     if (!session?.user?.email) {
       return NextResponse.json(
         { error: '로그인이 필요합니다' },
@@ -100,7 +100,7 @@ export async function GET(
   { params }: { params: { siteId: string; adminId: string } }
 ) {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getServerSession(authConfig);
     if (!session?.user?.email) {
       return NextResponse.json(
         { error: '로그인이 필요합니다' },

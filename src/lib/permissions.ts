@@ -63,14 +63,15 @@ export async function checkSiteAccess(
     });
 
     if (siteAdmin) {
+      const permissions = siteAdmin.permissions as unknown as UserPermissions;
       return {
         isOwner: siteAdmin.role === 'OWNER',
         isAdmin: true,
-        permissions: siteAdmin.permissions as UserPermissions,
+        permissions,
         siteAdmin: {
           id: siteAdmin.id,
           role: siteAdmin.role,
-          permissions: siteAdmin.permissions as UserPermissions,
+          permissions,
         },
       };
     }
@@ -190,12 +191,12 @@ export async function withOwnerPermission(siteId: string): Promise<{
 /**
  * 권한 검증을 위한 HOC (Higher-Order Component) 함수
  */
-export function withPermissionCheck<T extends any[]>(
+export function withPermissionCheck(
   handler: (request: NextRequest, context: any, access: SiteAccess, session: any) => Promise<NextResponse>,
   requiredPermission?: keyof UserPermissions
 ) {
-  return async (request: NextRequest, context: { params: { siteId: string } & any }) => {
-    const { siteId } = context.params;
+  return async (request: NextRequest, context: { params: Promise<{ siteId: string }> & any }) => {
+    const { siteId } = await context.params;
     const permissionResult = await withSitePermission(siteId, requiredPermission);
 
     if (!permissionResult.success) {
@@ -209,11 +210,11 @@ export function withPermissionCheck<T extends any[]>(
 /**
  * 소유자 권한 검증을 위한 HOC 함수
  */
-export function withOwnerCheck<T extends any[]>(
+export function withOwnerCheck(
   handler: (request: NextRequest, context: any, access: SiteAccess, session: any) => Promise<NextResponse>
 ) {
-  return async (request: NextRequest, context: { params: { siteId: string } & any }) => {
-    const { siteId } = context.params;
+  return async (request: NextRequest, context: { params: Promise<{ siteId: string }> & any }) => {
+    const { siteId } = await context.params;
     const permissionResult = await withOwnerPermission(siteId);
 
     if (!permissionResult.success) {

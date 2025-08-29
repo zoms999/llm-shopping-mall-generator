@@ -26,8 +26,16 @@ interface RemoveAdminDialogProps {
 
 export function RemoveAdminDialog({ admin, onConfirm, onCancel }: RemoveAdminDialogProps) {
   const [isRemoving, setIsRemoving] = useState(false)
+  const [confirmationText, setConfirmationText] = useState('')
+
+  const expectedText = `${admin.user.email} 제거`
+  const isConfirmationValid = confirmationText === expectedText
 
   const handleConfirm = async () => {
+    if (!isConfirmationValid) {
+      return
+    }
+    
     setIsRemoving(true)
     try {
       await onConfirm()
@@ -131,10 +139,48 @@ export function RemoveAdminDialog({ admin, onConfirm, onCancel }: RemoveAdminDia
         {/* 확인 입력 */}
         <div className="bg-red-50 border border-red-200 rounded-md p-4">
           <div className="text-sm text-red-800">
-            <p className="font-medium mb-2">제거를 확인하려면 아래 텍스트를 입력하세요:</p>
-            <p className="font-mono bg-red-100 px-2 py-1 rounded text-xs">
+            <p className="font-medium mb-2">제거를 확인하려면 아래 텍스트를 정확히 입력하세요:</p>
+            <p className="font-mono bg-red-100 px-2 py-1 rounded text-xs mb-3">
               {admin.user.email} 제거
             </p>
+            <div className="relative">
+              <input
+                type="text"
+                placeholder="위 텍스트를 입력하세요"
+                className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 ${
+                  confirmationText === '' 
+                    ? 'border-red-300 focus:ring-red-500 focus:border-red-500'
+                    : isConfirmationValid
+                      ? 'border-green-300 focus:ring-green-500 focus:border-green-500 bg-green-50'
+                      : 'border-red-400 focus:ring-red-500 focus:border-red-500 bg-red-50'
+                }`}
+                onChange={(e) => setConfirmationText(e.target.value)}
+                value={confirmationText}
+              />
+              {confirmationText !== '' && (
+                <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
+                  {isConfirmationValid ? (
+                    <svg className="h-5 w-5 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                  ) : (
+                    <svg className="h-5 w-5 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  )}
+                </div>
+              )}
+            </div>
+            {confirmationText !== '' && !isConfirmationValid && (
+              <p className="mt-2 text-xs text-red-600">
+                입력한 텍스트가 일치하지 않습니다. 정확히 입력해주세요.
+              </p>
+            )}
+            {isConfirmationValid && (
+              <p className="mt-2 text-xs text-green-600">
+                확인되었습니다. 제거 버튼을 클릭하여 진행하세요.
+              </p>
+            )}
           </div>
         </div>
 
@@ -151,7 +197,7 @@ export function RemoveAdminDialog({ admin, onConfirm, onCancel }: RemoveAdminDia
           <button
             type="button"
             onClick={handleConfirm}
-            disabled={isRemoving}
+            disabled={isRemoving || !isConfirmationValid}
             className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isRemoving ? (

@@ -35,19 +35,7 @@ export function BusinessInfoTab({ site, onSiteUpdate }: BusinessInfoTabProps) {
   })
   const [footerPreview, setFooterPreview] = useState('')
 
-  // Load existing business info
-  useEffect(() => {
-    if (site.settings?.businessInfo) {
-      const businessInfo = site.settings.businessInfo as BusinessInfo
-      setFormData(businessInfo)
-    }
-  }, [site.settings])
-
-  // Update footer preview when form data changes
-  useEffect(() => {
-    generateFooterPreview()
-  }, [formData, generateFooterPreview])
-
+  // Generate footer preview function
   const generateFooterPreview = useCallback(() => {
     const { companyName, businessNumber, address, ecommerceNumber, representativeName, phone, email } = formData
     
@@ -62,6 +50,19 @@ export function BusinessInfoTab({ site, onSiteUpdate }: BusinessInfoTabProps) {
     
     setFooterPreview(preview.trim())
   }, [formData])
+
+  // Load existing business info
+  useEffect(() => {
+    if (site.settings?.businessInfo && typeof site.settings.businessInfo === 'object' && !Array.isArray(site.settings.businessInfo)) {
+      const businessInfo = site.settings.businessInfo as unknown as BusinessInfo
+      setFormData(businessInfo)
+    }
+  }, [site.settings])
+
+  // Update footer preview when form data changes
+  useEffect(() => {
+    generateFooterPreview()
+  }, [formData, generateFooterPreview])
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target
@@ -137,12 +138,12 @@ export function BusinessInfoTab({ site, onSiteUpdate }: BusinessInfoTabProps) {
       const result = await response.json()
       
       // Update site with new business info
-      const updatedSite = {
+      const updatedSite: SiteWithCounts = {
         ...site,
-        settings: {
+        settings: site.settings ? {
           ...site.settings,
-          businessInfo: formData
-        }
+          businessInfo: formData as any
+        } : null
       }
       onSiteUpdate(updatedSite)
       

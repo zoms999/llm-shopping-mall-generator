@@ -121,54 +121,70 @@ export function SiteCard({ site, onStatusUpdate, onRegenerate, onDelete }: SiteC
           생성일: {formatDate(site.createdAt)}
         </div>
         
-        <div className="flex space-x-2">
-          <Link
-            href={`/site/${site.slug}`}
-            className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-center px-3 py-2 rounded-md text-sm font-medium transition-colors"
-          >
-            미리보기
-          </Link>
-          
-          <button 
-            onClick={handleStatusToggle}
-            disabled={isUpdatingStatus || isRegenerating}
-            className={`flex-1 px-3 py-2 rounded-md text-sm font-medium transition-colors flex items-center justify-center ${
-              site.status === 'DRAFT'
-                ? 'bg-green-100 hover:bg-green-200 text-green-700 disabled:bg-green-50'
-                : 'bg-yellow-100 hover:bg-yellow-200 text-yellow-700 disabled:bg-yellow-50'
-            } disabled:cursor-not-allowed disabled:opacity-50`}
-          >
-            {isUpdatingStatus && <LoadingSpinner size="sm" className="mr-1" />}
-            {isUpdatingStatus ? '처리중...' : (site.status === 'DRAFT' ? '게시하기' : '비공개')}
-          </button>
-          
-          <button 
-            onClick={handleRegenerate}
-            disabled={isUpdatingStatus || isRegenerating}
-            className="px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center"
-          >
-            {isRegenerating && <LoadingSpinner size="sm" className="mr-1" />}
-            {isRegenerating ? '재생성중...' : '재생성'}
-          </button>
-
-          <Link
-            href={`/dashboard/sites/${site.id}/settings`}
-            className="px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center"
-            title="사이트 설정"
-          >
-            <Cog6ToothIcon className="h-4 w-4" />
-          </Link>
-
-          {onDelete && (
-            <button 
-              onClick={() => setShowDeleteDialog(true)}
-              disabled={isUpdatingStatus || isRegenerating}
-              className="px-3 py-2 border border-red-300 rounded-md text-sm font-medium text-red-700 hover:bg-red-50 transition-colors disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center"
-              title="사이트 삭제"
+        <div className="space-y-2">
+          {/* 첫 번째 줄: 미리보기, 상태 변경 */}
+          <div className="flex space-x-2">
+            <Link
+              href={`/site/${site.slug}`}
+              className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-center px-3 py-2 rounded-md text-sm font-medium transition-colors"
             >
-              <TrashIcon className="h-4 w-4" />
+              미리보기
+            </Link>
+            
+            <button 
+              onClick={handleStatusToggle}
+              disabled={isUpdatingStatus || isRegenerating}
+              className={`flex-1 px-3 py-2 rounded-md text-sm font-medium transition-colors flex items-center justify-center ${
+                site.status === 'DRAFT'
+                  ? 'bg-green-100 hover:bg-green-200 text-green-700 disabled:bg-green-50'
+                  : 'bg-yellow-100 hover:bg-yellow-200 text-yellow-700 disabled:bg-yellow-50'
+              } disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              {isUpdatingStatus && <LoadingSpinner size="sm" className="mr-1" />}
+              {isUpdatingStatus ? '처리중...' : (site.status === 'DRAFT' ? '게시하기' : '비공개')}
             </button>
-          )}
+          </div>
+
+          {/* 두 번째 줄: 관리 버튼들 */}
+          <div className="flex space-x-2">
+            <Link
+              href={`/dashboard/sites/${site.id}/settings?tab=admin`}
+              className="flex-1 bg-blue-50 hover:bg-blue-100 text-blue-700 text-center px-3 py-2 rounded-md text-sm font-medium transition-colors flex items-center justify-center"
+            >
+              <svg className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-2.239" />
+              </svg>
+              관리자
+            </Link>
+            
+            <button 
+              onClick={handleRegenerate}
+              disabled={isUpdatingStatus || isRegenerating}
+              className="flex-1 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center px-3 py-2"
+            >
+              {isRegenerating && <LoadingSpinner size="sm" className="mr-1" />}
+              {isRegenerating ? '재생성중...' : '재생성'}
+            </button>
+
+            <Link
+              href={`/dashboard/sites/${site.id}/settings`}
+              className="px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center"
+              title="사이트 설정"
+            >
+              <Cog6ToothIcon className="h-4 w-4" />
+            </Link>
+
+            {onDelete && (
+              <button 
+                onClick={() => setShowDeleteDialog(true)}
+                disabled={isUpdatingStatus || isRegenerating}
+                className="px-3 py-2 border border-red-300 rounded-md text-sm font-medium text-red-700 hover:bg-red-50 transition-colors disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center"
+                title="사이트 삭제"
+              >
+                <TrashIcon className="h-4 w-4" />
+              </button>
+            )}
+          </div>
         </div>
 
         <DeleteSiteDialog

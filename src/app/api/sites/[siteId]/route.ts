@@ -5,9 +5,10 @@ import { prisma } from '@/lib/prisma'
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { siteId: string } }
+  { params }: { params: Promise<{ siteId: string }> }
 ) {
   try {
+    const { siteId } = await params
     const session = await getServerSession(authOptions)
     
     if (!session?.user?.email) {
@@ -30,7 +31,7 @@ export async function GET(
 
     const site = await prisma.site.findFirst({
       where: {
-        id: params.siteId,
+        id: siteId,
         ownerId: user.id
       },
       include: {

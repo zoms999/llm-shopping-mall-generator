@@ -9,7 +9,7 @@ const loginSchema = z.object({
   password: z.string().min(1),
 })
 
-export const authOptions: NextAuthOptions = {
+export const authConfig: NextAuthOptions = {
   providers: [
     CredentialsProvider({
       name: "credentials",
@@ -75,3 +75,6 @@ export const authOptions: NextAuthOptions = {
     signIn: "/login",
   },
 }
+
+// Backward compatibility
+export const authOptions = authConfig

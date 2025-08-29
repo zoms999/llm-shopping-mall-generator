@@ -108,7 +108,7 @@ export default function CreateSitePage() {
               <div className="mt-2 text-sm text-blue-700">
                 <ul className="list-disc list-inside space-y-1">
                   <li>구체적인 사이트 설명을 제공할수록 더 좋은 결과를 얻을 수 있습니다</li>
-                  <li>브랜드명이 없다면 "없음" 또는 "건너뛰기"라고 입력하세요</li>
+                  <li>브랜드명이 없다면 &quot;없음&quot; 또는 &quot;건너뛰기&quot;라고 입력하세요</li>
                   <li>여러 스타일 키워드를 선택하여 원하는 분위기를 만들어보세요</li>
                   <li>생성 과정은 보통 30-60초 정도 소요됩니다</li>
                 </ul>

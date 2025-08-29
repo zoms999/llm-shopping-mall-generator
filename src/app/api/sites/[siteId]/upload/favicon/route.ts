@@ -2,98 +2,155 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth-config';
 import { prisma } from '@/lib/prisma';
-import sharp from 'sharp';
 import { writeFile, mkdir } from 'fs/promises';
 import { join } from 'path';
 import { existsSync } from 'fs';
-
-const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
-const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/webp'];
-const FAVICON_SIZE = 32; // 32x32 pixels for favicon
+import { 
+  validateFileUpload, 
+  generateFileHash, 
+  logFileUpload,
+  scanFileForViruses 
+} from '@/lib/file-security';
+import { 
+  validateAdminPermission, 
+  logSecurityEvent,
+  createSecureResponse 
+} from '@/lib/security';
+import { 
+  checkFileUploadRateLimit, 
+  createRateLimitHeaders 
+} from '@/lib/rate-limit';
 
 export async function POST(
   request: NextRequest,
   { params }: { params: { siteId: string } }
 ) {
+  let userId: string | undefined;
+  let uploadResult: 'success' | 'blocked' | 'error' = 'error';
+  let filename = '';
+  let fileSize = 0;
+  let fileHash = '';
+
   try {
     // Get user session
     const session = await getServerSession(authOptions);
     if (!session?.user?.email) {
-      return NextResponse.json(
+      await logSecurityEvent('unknown', 'favicon_upload', `site:${params.siteId}`, 'denied', {
+        reason: 'unauthenticated',
+        ip: request.headers.get('x-forwarded-for') || 'unknown'
+      });
+      
+      return createSecureResponse(
         { error: '인증이 필요합니다' },
-        { status: 401 }
+        401
       );
     }
 
-    const { siteId } = params;
-
-    // Verify site ownership or admin access
-    const site = await prisma.site.findFirst({
-      where: {
-        id: siteId,
-        OR: [
-          { owner: { email: session.user.email } },
-          {
-            admins: {
-              some: {
-                user: { email: session.user.email },
-                permissions: {
-                  path: ['canManageSettings'],
-                  equals: true
-                }
-              }
-            }
-          }
-        ]
-      }
+    // Get user ID
+    const user = await prisma.user.findUnique({
+      where: { email: session.user.email },
+      select: { id: true }
     });
 
-    if (!site) {
-      return NextResponse.json(
-        { error: '사이트를 찾을 수 없거나 권한이 없습니다' },
-        { status: 403 }
+    if (!user) {
+      return createSecureResponse(
+        { error: '사용자를 찾을 수 없습니다' },
+        404
+      );
+    }
+
+    userId = user.id;
+    const { siteId } = params;
+
+    // Check rate limits
+    const rateLimitResult = checkFileUploadRateLimit(userId);
+    if (!rateLimitResult.allowed) {
+      await logSecurityEvent(userId, 'favicon_upload', `site:${siteId}`, 'denied', {
+        reason: 'rate_limit_exceeded',
+        ip: request.headers.get('x-forwarded-for') || 'unknown'
+      });
+
+      return createSecureResponse(
+        { error: rateLimitResult.error },
+        429,
+        createRateLimitHeaders(rateLimitResult)
+      );
+    }
+
+    // Enhanced admin permission validation
+    const permissionResult = await validateAdminPermission(siteId, userId, 'canManageSettings');
+    if (!permissionResult.success) {
+      await logSecurityEvent(userId, 'favicon_upload', `site:${siteId}`, 'denied', {
+        reason: 'insufficient_permissions',
+        ip: request.headers.get('x-forwarded-for') || 'unknown'
+      });
+
+      return createSecureResponse(
+        { error: permissionResult.error },
+        permissionResult.statusCode || 403
       );
     }
 
     // Parse form data
     const formData = await request.formData();
-    const file = formData.get('favicon') as File;
+    const fileEntry = formData.get('file') || formData.get('favicon');
 
-    if (!file) {
-      return NextResponse.json(
+    if (!fileEntry || typeof fileEntry === 'string') {
+      return createSecureResponse(
         { error: '파비콘 파일이 필요합니다' },
-        { status: 400 }
+        400
       );
     }
 
-    // Validate file type
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      return NextResponse.json(
-        { error: '지원되지 않는 파일 형식입니다. PNG, JPEG, GIF, WebP 파일만 업로드 가능합니다' },
-        { status: 400 }
+    const file = fileEntry as File;
+    filename = file.name;
+    fileSize = file.size;
+
+    // Enhanced file security validation
+    const validationResult = await validateFileUpload(file, 'favicon');
+    if (!validationResult.success) {
+      uploadResult = 'blocked';
+      
+      await logSecurityEvent(userId, 'favicon_upload', `site:${siteId}`, 'denied', {
+        reason: 'file_validation_failed',
+        error: validationResult.error,
+        filename,
+        fileSize,
+        ip: request.headers.get('x-forwarded-for') || 'unknown'
+      });
+
+      logFileUpload(userId, filename, fileSize, '', 'blocked', validationResult.error);
+
+      return createSecureResponse(
+        { error: validationResult.error },
+        400
       );
     }
 
-    // Validate file size
-    if (file.size > MAX_FILE_SIZE) {
-      return NextResponse.json(
-        { error: '파일 크기가 너무 큽니다. 최대 2MB까지 업로드 가능합니다' },
-        { status: 400 }
+    const sanitizedBuffer = validationResult.sanitizedBuffer!;
+    fileHash = generateFileHash(sanitizedBuffer);
+
+    // Additional virus scan
+    const virusCheck = await scanFileForViruses(sanitizedBuffer);
+    if (!virusCheck.clean) {
+      uploadResult = 'blocked';
+      
+      await logSecurityEvent(userId, 'favicon_upload', `site:${siteId}`, 'denied', {
+        reason: 'virus_detected',
+        threat: virusCheck.threat,
+        filename,
+        fileSize,
+        fileHash,
+        ip: request.headers.get('x-forwarded-for') || 'unknown'
+      });
+
+      logFileUpload(userId, filename, fileSize, fileHash, 'blocked', virusCheck.threat);
+
+      return createSecureResponse(
+        { error: '보안 검사에서 위험 요소가 감지되었습니다' },
+        400
       );
     }
-
-    // Convert file to buffer
-    const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
-
-    // Process image with Sharp
-    const processedImage = await sharp(buffer)
-      .resize(FAVICON_SIZE, FAVICON_SIZE, {
-        fit: 'cover',
-        position: 'center'
-      })
-      .png() // Convert to PNG for consistency
-      .toBuffer();
 
     // Create upload directory if it doesn't exist
     const uploadDir = join(process.cwd(), 'public', 'uploads', 'favicons');
@@ -101,16 +158,16 @@ export async function POST(
       await mkdir(uploadDir, { recursive: true });
     }
 
-    // Generate unique filename
+    // Generate secure filename
     const timestamp = Date.now();
-    const filename = `favicon-${siteId}-${timestamp}.png`;
-    const filepath = join(uploadDir, filename);
+    const secureFilename = `favicon-${siteId}-${timestamp}-${fileHash.slice(0, 8)}.png`;
+    const filepath = join(uploadDir, secureFilename);
 
     // Save processed image
-    await writeFile(filepath, processedImage);
+    await writeFile(filepath, sanitizedBuffer);
 
     // Generate public URL
-    const faviconUrl = `/uploads/favicons/${filename}`;
+    const faviconUrl = `/uploads/favicons/${secureFilename}`;
 
     // Update or create site settings
     await prisma.siteSettings.upsert({
@@ -122,18 +179,49 @@ export async function POST(
       }
     });
 
-    return NextResponse.json({
+    uploadResult = 'success';
+
+    // Log successful upload
+    await logSecurityEvent(userId, 'favicon_upload', `site:${siteId}`, 'success', {
+      filename: secureFilename,
+      fileSize: validationResult.metadata?.processedSize,
+      originalSize: validationResult.metadata?.originalSize,
+      fileHash,
+      ip: request.headers.get('x-forwarded-for') || 'unknown'
+    });
+
+    logFileUpload(userId, filename, fileSize, fileHash, 'success');
+
+    return createSecureResponse({
       success: true,
-      data: { faviconUrl },
+      data: { 
+        imageUrl: faviconUrl,
+        metadata: validationResult.metadata
+      },
       message: '파비콘이 성공적으로 업로드되었습니다'
     });
 
   } catch (error) {
     console.error('Favicon upload error:', error);
 
-    return NextResponse.json(
+    if (userId) {
+      await logSecurityEvent(userId, 'favicon_upload', `site:${params.siteId}`, 'error', {
+        error: error instanceof Error ? error.message : 'unknown_error',
+        filename,
+        fileSize,
+        fileHash,
+        ip: request.headers.get('x-forwarded-for') || 'unknown'
+      });
+
+      if (filename) {
+        logFileUpload(userId, filename, fileSize, fileHash, 'error', 
+          error instanceof Error ? error.message : 'unknown_error');
+      }
+    }
+
+    return createSecureResponse(
       { error: '파비콘 업로드 중 오류가 발생했습니다' },
-      { status: 500 }
+      500
     );
   }
 }

@@ -23,8 +23,7 @@ export {
   AdminRole, 
   AddressType, 
   OrderStatus, 
-  PaymentStatus, 
-  PgProvider 
+  PaymentStatus
 } from '@prisma/client'
 
 // Complex types with relations

@@ -64,6 +64,17 @@ export async function validateAuthentication(): Promise<SecurityValidationResult
 }
 
 /**
+ * Enhanced admin permission validation result
+ */
+export interface AdminPermissionResult {
+  success: boolean;
+  role?: 'owner' | 'admin';
+  permissions?: Record<string, boolean>;
+  error?: string;
+  statusCode?: number;
+}
+
+/**
  * Validate site ownership
  */
 export async function validateSiteOwnership(
@@ -98,6 +109,179 @@ export async function validateSiteOwnership(
       error: '권한 확인 중 오류가 발생했습니다',
       statusCode: 500
     }
+  }
+}
+
+/**
+ * Enhanced admin permission validation with detailed permission checking
+ */
+export async function validateAdminPermission(
+  siteId: string,
+  userId: string,
+  requiredPermission?: string
+): Promise<AdminPermissionResult> {
+  try {
+    // First check if user is the site owner
+    const site = await prisma.site.findFirst({
+      where: {
+        id: siteId,
+        ownerId: userId
+      },
+      select: {
+        id: true,
+        ownerId: true
+      }
+    });
+
+    if (site) {
+      // Site owner has all permissions
+      return {
+        success: true,
+        role: 'owner',
+        permissions: {
+          canManageProducts: true,
+          canManageOrders: true,
+          canManageSettings: true,
+          canManageAdmins: true,
+          canViewAnalytics: true
+        }
+      };
+    }
+
+    // Check if user is an admin
+    const adminRecord = await prisma.siteAdmin.findFirst({
+      where: {
+        siteId,
+        userId,
+      },
+      select: {
+        id: true,
+        role: true,
+        permissions: true,
+        user: {
+          select: {
+            id: true,
+            email: true
+          }
+        }
+      }
+    });
+
+    if (!adminRecord) {
+      return {
+        success: false,
+        error: '사이트에 대한 접근 권한이 없습니다',
+        statusCode: 403
+      };
+    }
+
+    const permissions = adminRecord.permissions as Record<string, boolean>;
+
+    // Check specific permission if required
+    if (requiredPermission && !permissions[requiredPermission]) {
+      return {
+        success: false,
+        error: `${requiredPermission} 권한이 필요합니다`,
+        statusCode: 403
+      };
+    }
+
+    return {
+      success: true,
+      role: adminRecord.role as 'admin',
+      permissions
+    };
+
+  } catch (error) {
+    console.error('Admin permission validation error:', error);
+    return {
+      success: false,
+      error: '권한 확인 중 오류가 발생했습니다',
+      statusCode: 500
+    };
+  }
+}
+
+/**
+ * Validate multiple permissions at once
+ */
+export async function validateMultiplePermissions(
+  siteId: string,
+  userId: string,
+  requiredPermissions: string[]
+): Promise<AdminPermissionResult> {
+  try {
+    const permissionResult = await validateAdminPermission(siteId, userId);
+    
+    if (!permissionResult.success) {
+      return permissionResult;
+    }
+
+    // Site owner has all permissions
+    if (permissionResult.role === 'owner') {
+      return permissionResult;
+    }
+
+    // Check each required permission
+    const missingPermissions: string[] = [];
+    for (const permission of requiredPermissions) {
+      if (!permissionResult.permissions?.[permission]) {
+        missingPermissions.push(permission);
+      }
+    }
+
+    if (missingPermissions.length > 0) {
+      return {
+        success: false,
+        error: `다음 권한이 필요합니다: ${missingPermissions.join(', ')}`,
+        statusCode: 403
+      };
+    }
+
+    return permissionResult;
+
+  } catch (error) {
+    console.error('Multiple permissions validation error:', error);
+    return {
+      success: false,
+      error: '권한 확인 중 오류가 발생했습니다',
+      statusCode: 500
+    };
+  }
+}
+
+/**
+ * Log security events for audit trail
+ */
+export async function logSecurityEvent(
+  userId: string,
+  action: string,
+  resource: string,
+  result: 'success' | 'denied' | 'error',
+  details?: Record<string, any>
+): Promise<void> {
+  try {
+    const logEntry = {
+      timestamp: new Date().toISOString(),
+      userId,
+      action,
+      resource,
+      result,
+      details: details ? sanitize.string(JSON.stringify(details), 500) : undefined,
+      ip: details?.ip || 'unknown',
+      userAgent: details?.userAgent || 'unknown'
+    };
+
+    // In production, this should be stored in a secure audit log
+    console.log('Security audit log:', logEntry);
+
+    // Alert on suspicious activities
+    if (result === 'denied' || result === 'error') {
+      console.warn('Security alert:', logEntry);
+    }
+
+  } catch (error) {
+    console.error('Failed to log security event:', error);
   }
 }
 

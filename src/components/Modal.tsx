@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
-import { XMarkIcon } from "@heroicons/react/24/outline"
+// Removed heroicons dependency
 
 interface ModalProps {
   isOpen: boolean
@@ -57,7 +57,9 @@ export function Modal({ isOpen, onClose, title, children, size = 'lg' }: ModalPr
                 onClick={onClose}
                 className="bg-white rounded-md text-gray-400 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
-                <XMarkIcon className="h-6 w-6" />
+                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
             <div>

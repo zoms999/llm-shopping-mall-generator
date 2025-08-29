@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth-config';
+import { authConfig } from '@/lib/auth-config';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
+import { triggerAdminPermissionChangedNotification } from '@/lib/notification-triggers';
 
 const updatePermissionsSchema = z.object({
   permissions: z.object({
@@ -10,6 +11,7 @@ const updatePermissionsSchema = z.object({
     canManageOrders: z.boolean(),
     canManageSettings: z.boolean(),
     canManageAdmins: z.boolean(),
+    canViewAnalytics: z.boolean(),
   }),
 });
 
@@ -18,7 +20,7 @@ export async function PATCH(
   { params }: { params: { siteId: string; adminId: string } }
 ) {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getServerSession(authConfig);
     if (!session?.user?.email) {
       return NextResponse.json(
         { error: '로그인이 필요합니다' },
@@ -94,6 +96,31 @@ export async function PATCH(
       },
     });
 
+    // 권한 변경 알림 발송
+    try {
+      const permissionNames = Object.entries(validatedData.permissions)
+        .filter(([_, value]) => value)
+        .map(([key, _]) => {
+          const names: Record<string, string> = {
+            canManageProducts: '상품 관리',
+            canManageOrders: '주문 관리',
+            canManageSettings: '설정 관리',
+            canManageAdmins: '관리자 관리',
+            canViewAnalytics: '분석 조회',
+          };
+          return names[key] || key;
+        });
+
+      await triggerAdminPermissionChangedNotification(
+        targetAdmin.user.id,
+        siteId,
+        permissionNames,
+        session.user.id
+      );
+    } catch (notificationError) {
+      console.error('관리자 권한 변경 알림 발송 오류:', notificationError);
+    }
+
     return NextResponse.json({
       message: '권한이 성공적으로 업데이트되었습니다',
       admin: {
@@ -109,7 +136,7 @@ export async function PATCH(
     
     if (error instanceof z.ZodError) {
       return NextResponse.json(
-        { error: '입력 데이터가 올바르지 않습니다', details: error.errors },
+        { error: '입력 데이터가 올바르지 않습니다', details: error.issues },
         { status: 400 }
       );
     }

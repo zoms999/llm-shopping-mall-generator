@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth-config';
+import { authConfig } from '@/lib/auth-config';
 import { prisma } from '@/lib/prisma';
 import { emailService } from '@/lib/email';
 import { z } from 'zod';
 import crypto from 'crypto';
+import { triggerAdminInvitedNotification } from '@/lib/notification-triggers';
 
 const inviteAdminSchema = z.object({
   email: z.string().email('유효한 이메일을 입력해주세요'),
@@ -13,6 +14,7 @@ const inviteAdminSchema = z.object({
     canManageOrders: z.boolean().default(false),
     canManageSettings: z.boolean().default(false),
     canManageAdmins: z.boolean().default(false),
+    canViewAnalytics: z.boolean().default(false),
   }),
 });
 
@@ -21,7 +23,7 @@ export async function POST(
   { params }: { params: { siteId: string } }
 ) {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getServerSession(authConfig);
     if (!session?.user?.email) {
       return NextResponse.json(
         { error: '로그인이 필요합니다' },
@@ -109,7 +111,20 @@ export async function POST(
       },
     });
 
-    // 초대 이메일 발송
+    // 새로운 알림 시스템을 통한 초대 알림
+    try {
+      await triggerAdminInvitedNotification(
+        validatedData.email,
+        session.user.id,
+        siteId,
+        token,
+        expiresAt
+      );
+    } catch (notificationError) {
+      console.error('관리자 초대 알림 발송 오류:', notificationError);
+    }
+
+    // 기존 이메일 시스템도 백업으로 유지
     try {
       const emailSent = await emailService.sendAdminInvitation(
         validatedData.email,
@@ -144,7 +159,7 @@ export async function POST(
     
     if (error instanceof z.ZodError) {
       return NextResponse.json(
-        { error: '입력 데이터가 올바르지 않습니다', details: error.errors },
+        { error: '입력 데이터가 올바르지 않습니다', details: error.issues },
         { status: 400 }
       );
     }

@@ -2,7 +2,7 @@
 
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
-import { useEffect, useState, useCallback } from "react"
+import { useEffect, useState, useCallback, use } from "react"
 import { useToast } from "@/hooks/useToast"
 import { LoadingSpinner } from "@/components/LoadingSpinner"
 import { ApiErrorHandler } from "@/lib/api-error-handler"
@@ -10,32 +10,22 @@ import { SiteSettingsTabs } from "@/components/settings/SiteSettingsTabs"
 import { SiteWithCounts } from "@/types/database"
 
 interface SiteSettingsPageProps {
-  params: {
+  params: Promise<{
     siteId: string
-  }
+  }>
 }
 
 export default function SiteSettingsPage({ params }: SiteSettingsPageProps) {
+  const resolvedParams = use(params)
   const { data: session, status } = useSession()
   const router = useRouter()
   const { showError } = useToast()
   const [site, setSite] = useState<SiteWithCounts | null>(null)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    if (status === "loading") return
-    
-    if (!session) {
-      router.push("/login")
-      return
-    }
-
-    fetchSite()
-  }, [session, status, fetchSite, router])
-
   const fetchSite = useCallback(async () => {
     try {
-      const response = await fetch(`/api/sites/${params.siteId}`)
+      const response = await fetch(`/api/sites/${resolvedParams.siteId}`)
       
       if (!response.ok) {
         if (response.status === 404) {
@@ -55,7 +45,18 @@ export default function SiteSettingsPage({ params }: SiteSettingsPageProps) {
     } finally {
       setLoading(false)
     }
-  }, [params.siteId, router, showError])
+  }, [resolvedParams.siteId, router, showError])
+
+  useEffect(() => {
+    if (status === "loading") return
+    
+    if (!session) {
+      router.push("/login")
+      return
+    }
+
+    fetchSite()
+  }, [session, status, fetchSite, router])
 
   if (status === "loading" || loading) {
     return (

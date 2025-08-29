@@ -20,20 +20,20 @@ export function AdminInviteForm({ siteId, onInviteSuccess }: AdminInviteFormProp
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [showForm, setShowForm] = useState(false)
-  const { showToast } = useToast()
+  const { showError } = useToast()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     
     if (!email.trim()) {
-      showToast('이메일을 입력해주세요', 'error')
+      showError('입력 오류', '이메일을 입력해주세요')
       return
     }
 
     // 최소 하나의 권한은 선택되어야 함
     const hasAnyPermission = Object.values(permissions).some(Boolean)
     if (!hasAnyPermission) {
-      showToast('최소 하나의 권한을 선택해주세요', 'error')
+      showError('권한 오류', '최소 하나의 권한을 선택해주세요')
       return
     }
 
@@ -70,7 +70,7 @@ export function AdminInviteForm({ siteId, onInviteSuccess }: AdminInviteFormProp
       onInviteSuccess()
     } catch (error) {
       console.error('Invite error:', error)
-      showToast(error instanceof Error ? error.message : '초대 발송에 실패했습니다', 'error')
+      showError('초대 오류', error instanceof Error ? error.message : '초대 발송에 실패했습니다')
     } finally {
       setIsSubmitting(false)
     }

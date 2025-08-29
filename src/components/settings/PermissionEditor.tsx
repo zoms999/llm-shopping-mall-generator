@@ -1,8 +1,9 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { AdminPermissions } from "@/types/database"
 import { Modal } from "@/components/Modal"
+import { useToast } from "@/hooks/useToast"
 
 interface PermissionEditorProps {
   adminId: string
@@ -19,6 +20,20 @@ export function PermissionEditor({
 }: PermissionEditorProps) {
   const [permissions, setPermissions] = useState<AdminPermissions>(currentPermissions)
   const [isSaving, setIsSaving] = useState(false)
+  const [lastSavedPermissions, setLastSavedPermissions] = useState<AdminPermissions>(currentPermissions)
+  const { showSuccess, showError } = useToast()
+
+  // 권한 변경 시 즉시 적용을 위한 디바운스 효과
+  useEffect(() => {
+    const hasChanges = JSON.stringify(permissions) !== JSON.stringify(lastSavedPermissions)
+    if (hasChanges && !isSaving) {
+      const timeoutId = setTimeout(() => {
+        handleAutoSave()
+      }, 1000) // 1초 후 자동 저장
+
+      return () => clearTimeout(timeoutId)
+    }
+  }, [permissions, lastSavedPermissions, isSaving])
 
   const handlePermissionChange = (permission: keyof AdminPermissions, checked: boolean) => {
     setPermissions(prev => ({
@@ -27,10 +42,30 @@ export function PermissionEditor({
     }))
   }
 
+  const handleAutoSave = async () => {
+    if (JSON.stringify(permissions) === JSON.stringify(lastSavedPermissions)) {
+      return
+    }
+
+    setIsSaving(true)
+    try {
+      await onSave(permissions)
+      setLastSavedPermissions(permissions)
+      showSuccess('자동 저장', '권한이 자동으로 저장되었습니다')
+    } catch (error) {
+      console.error('Auto-save failed:', error)
+      showError('저장 오류', '권한 저장에 실패했습니다')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
   const handleSave = async () => {
     setIsSaving(true)
     try {
       await onSave(permissions)
+      setLastSavedPermissions(permissions)
+      showSuccess('권한 저장', '권한이 성공적으로 저장되었습니다')
     } finally {
       setIsSaving(false)
     }
@@ -90,7 +125,8 @@ export function PermissionEditor({
     },
   ]
 
-  const hasChanges = JSON.stringify(permissions) !== JSON.stringify(currentPermissions)
+  const hasChanges = JSON.stringify(permissions) !== JSON.stringify(lastSavedPermissions)
+  const hasUnsavedChanges = JSON.stringify(permissions) !== JSON.stringify(currentPermissions)
 
   return (
     <Modal
@@ -101,38 +137,93 @@ export function PermissionEditor({
     >
       <div className="space-y-6">
         <div>
-          <p className="text-sm text-gray-600">
-            관리자의 권한을 설정합니다. 각 권한은 즉시 적용되며, 관리자는 설정된 권한 범위 내에서만 기능을 사용할 수 있습니다.
-          </p>
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-gray-600">
+              관리자의 권한을 설정합니다. 변경사항은 1초 후 자동으로 저장됩니다.
+            </p>
+            {isSaving && (
+              <div className="flex items-center text-sm text-blue-600">
+                <svg className="animate-spin -ml-1 mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                저장 중...
+              </div>
+            )}
+            {hasChanges && !isSaving && (
+              <div className="flex items-center text-sm text-orange-600">
+                <svg className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                저장 대기 중...
+              </div>
+            )}
+            {!hasChanges && !isSaving && (
+              <div className="flex items-center text-sm text-green-600">
+                <svg className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+                저장됨
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="space-y-4">
-          {permissionItems.map((item) => (
-            <div key={item.key} className="flex items-start space-x-3">
-              <div className="flex items-center h-5">
-                <input
-                  id={item.key}
-                  type="checkbox"
-                  checked={permissions[item.key]}
-                  onChange={(e) => handlePermissionChange(item.key, e.target.checked)}
-                  className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
-                />
+          {permissionItems.map((item) => {
+            const isChanged = permissions[item.key] !== currentPermissions[item.key]
+            const isEnabled = permissions[item.key]
+            
+            return (
+              <div 
+                key={item.key} 
+                className={`flex items-start space-x-3 p-3 rounded-lg border transition-all duration-200 ${
+                  isChanged 
+                    ? 'border-blue-200 bg-blue-50' 
+                    : isEnabled 
+                      ? 'border-green-200 bg-green-50' 
+                      : 'border-gray-200 bg-gray-50'
+                }`}
+              >
+                <div className="flex items-center h-5">
+                  <input
+                    id={item.key}
+                    type="checkbox"
+                    checked={permissions[item.key]}
+                    onChange={(e) => handlePermissionChange(item.key, e.target.checked)}
+                    className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded transition-colors"
+                  />
+                </div>
+                <div className="flex-1">
+                  <label htmlFor={item.key} className="flex items-center cursor-pointer">
+                    <div className="flex items-center space-x-2">
+                      {item.icon}
+                      <span className={`text-sm font-medium ${
+                        isEnabled ? 'text-gray-900' : 'text-gray-500'
+                      }`}>
+                        {item.title}
+                      </span>
+                      {isChanged && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                          변경됨
+                        </span>
+                      )}
+                      {isEnabled && !isChanged && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                          활성
+                        </span>
+                      )}
+                    </div>
+                  </label>
+                  <p className={`text-sm mt-1 ${
+                    isEnabled ? 'text-gray-600' : 'text-gray-400'
+                  }`}>
+                    {item.description}
+                  </p>
+                </div>
               </div>
-              <div className="flex-1">
-                <label htmlFor={item.key} className="flex items-center cursor-pointer">
-                  <div className="flex items-center space-x-2">
-                    {item.icon}
-                    <span className="text-sm font-medium text-gray-900">
-                      {item.title}
-                    </span>
-                  </div>
-                </label>
-                <p className="text-sm text-gray-500 mt-1">
-                  {item.description}
-                </p>
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
 
         {/* 권한 요약 */}
@@ -181,32 +272,43 @@ export function PermissionEditor({
         )}
 
         {/* 버튼 */}
-        <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-          >
-            취소
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={isSaving || !hasChanges}
-            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isSaving ? (
-              <>
-                <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                저장 중...
-              </>
+        <div className="flex justify-between items-center pt-4 border-t border-gray-200">
+          <div className="text-sm text-gray-500">
+            {hasChanges ? (
+              <span className="text-orange-600">변경사항이 자동으로 저장됩니다</span>
             ) : (
-              '권한 저장'
+              <span className="text-green-600">모든 변경사항이 저장되었습니다</span>
             )}
-          </button>
+          </div>
+          <div className="flex space-x-3">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+            >
+              닫기
+            </button>
+            {hasChanges && (
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={isSaving}
+                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isSaving ? (
+                  <>
+                    <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    저장 중...
+                  </>
+                ) : (
+                  '지금 저장'
+                )}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </Modal>

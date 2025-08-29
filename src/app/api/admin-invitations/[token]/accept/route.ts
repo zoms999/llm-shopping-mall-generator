@@ -70,7 +70,7 @@ export async function POST(
           siteId: invitation.siteId,
           userId: session.user.id,
           role: 'ADMIN',
-          permissions: invitation.permissions,
+          permissions: invitation.permissions as any,
           invitedBy: invitation.invitedBy,
         },
         include: {

@@ -58,14 +58,16 @@ export async function POST(
 
     // Parse form data
     const formData = await request.formData();
-    const file = formData.get('ogImage') as File;
+    const fileEntry = formData.get('file') || formData.get('ogImage');
 
-    if (!file) {
+    if (!fileEntry || typeof fileEntry === 'string') {
       return NextResponse.json(
         { error: 'OG 이미지 파일이 필요합니다' },
         { status: 400 }
       );
     }
+
+    const file = fileEntry as File;
 
     // Validate file type
     if (!ALLOWED_TYPES.includes(file.type)) {
@@ -125,7 +127,7 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      data: { ogImageUrl },
+      data: { imageUrl: ogImageUrl },
       message: 'OG 이미지가 성공적으로 업로드되었습니다'
     });
 

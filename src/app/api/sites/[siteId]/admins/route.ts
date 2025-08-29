@@ -1,22 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth-config';
+import { authConfig } from '@/lib/auth-config';
 import { prisma } from '@/lib/prisma';
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { siteId: string } }
+  { params }: { params: Promise<{ siteId: string }> }
 ) {
   try {
-    const session = await getServerSession(authOptions);
+    const { siteId } = await params;
+    const session = await getServerSession(authConfig);
     if (!session?.user?.email) {
       return NextResponse.json(
         { error: '로그인이 필요합니다' },
         { status: 401 }
       );
     }
-
-    const { siteId } = params;
 
     // 사이트 접근 권한 확인 (소유자 또는 관리자)
     const siteAccess = await prisma.site.findFirst({

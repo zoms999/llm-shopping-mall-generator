@@ -64,12 +64,12 @@ export function BasicInfoTab({ site, onSiteUpdate }: BasicInfoTabProps) {
 
   const handleImageUploadSuccess = (imageUrl: string, type: 'favicon' | 'og-image') => {
     // Update the site object with new image URL
-    const updatedSite = {
+    const updatedSite: SiteWithCounts = {
       ...site,
-      settings: {
+      settings: site.settings ? {
         ...site.settings,
         [type === 'favicon' ? 'faviconUrl' : 'ogImageUrl']: imageUrl
-      }
+      } : null
     }
     onSiteUpdate(updatedSite)
   }
@@ -133,7 +133,7 @@ export function BasicInfoTab({ site, onSiteUpdate }: BasicInfoTabProps) {
       <ImageUpload
         siteId={site.id}
         type="favicon"
-        currentImageUrl={site.settings?.faviconUrl}
+        currentImageUrl={site.settings?.faviconUrl || undefined}
         onUploadSuccess={(imageUrl) => handleImageUploadSuccess(imageUrl, 'favicon')}
         title="파비콘"
         description="브라우저 탭에 표시될 작은 아이콘입니다."
@@ -149,7 +149,7 @@ export function BasicInfoTab({ site, onSiteUpdate }: BasicInfoTabProps) {
       <ImageUpload
         siteId={site.id}
         type="og-image"
-        currentImageUrl={site.settings?.ogImageUrl}
+        currentImageUrl={site.settings?.ogImageUrl || undefined}
         onUploadSuccess={(imageUrl) => handleImageUploadSuccess(imageUrl, 'og-image')}
         title="대표 이미지 (OG Image)"
         description="소셜 미디어에서 사이트를 공유할 때 표시될 이미지입니다."

@@ -51,7 +51,7 @@ export function DeleteSiteDialog({
           </h3>
           <div className="mt-2">
             <p className="text-sm text-gray-500 mb-3">
-              <strong>"{siteName}"</strong> 사이트를 삭제하려고 합니다.
+              <strong>&quot;{siteName}&quot;</strong> 사이트를 삭제하려고 합니다.
             </p>
             <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3 mb-4">
               <div className="flex">

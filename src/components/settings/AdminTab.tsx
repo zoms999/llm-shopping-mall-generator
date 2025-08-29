@@ -42,7 +42,7 @@ export function AdminTab({ site, onSiteUpdate }: AdminTabProps) {
   const [admins, setAdmins] = useState<AdminData[]>([])
   const [pendingInvitations, setPendingInvitations] = useState<PendingInvitation[]>([])
   const [loading, setLoading] = useState(true)
-  const { showToast } = useToast()
+  const { showSuccess, showError } = useToast()
 
   const fetchAdmins = async () => {
     try {
@@ -58,7 +58,7 @@ export function AdminTab({ site, onSiteUpdate }: AdminTabProps) {
       setPendingInvitations(data.pendingInvitations || [])
     } catch (error) {
       console.error('Failed to fetch admins:', error)
-      showToast('관리자 목록을 불러오는데 실패했습니다', 'error')
+      showError('오류', '관리자 목록을 불러오는데 실패했습니다')
     } finally {
       setLoading(false)
     }
@@ -70,7 +70,7 @@ export function AdminTab({ site, onSiteUpdate }: AdminTabProps) {
 
   const handleInviteSuccess = () => {
     fetchAdmins() // 새 초대 후 목록 새로고침
-    showToast('초대가 성공적으로 발송되었습니다', 'success')
+    showSuccess('초대 완료', '초대가 성공적으로 발송되었습니다')
   }
 
   const handlePermissionUpdate = async (adminId: string, permissions: AdminPermissions) => {
@@ -94,10 +94,10 @@ export function AdminTab({ site, onSiteUpdate }: AdminTabProps) {
           : admin
       ))
 
-      showToast('권한이 성공적으로 업데이트되었습니다', 'success')
+      showSuccess('권한 업데이트', '권한이 성공적으로 업데이트되었습니다')
     } catch (error) {
       console.error('Failed to update permissions:', error)
-      showToast('권한 업데이트에 실패했습니다', 'error')
+      showError('오류', '권한 업데이트에 실패했습니다')
     }
   }
 
@@ -113,10 +113,10 @@ export function AdminTab({ site, onSiteUpdate }: AdminTabProps) {
 
       // 로컬 상태에서 제거
       setAdmins(prev => prev.filter(admin => admin.id !== adminId))
-      showToast('관리자가 성공적으로 제거되었습니다', 'success')
+      showSuccess('관리자 제거', '관리자가 성공적으로 제거되었습니다')
     } catch (error) {
       console.error('Failed to remove admin:', error)
-      showToast('관리자 제거에 실패했습니다', 'error')
+      showError('오류', '관리자 제거에 실패했습니다')
     }
   }
 

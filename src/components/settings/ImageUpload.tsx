@@ -4,7 +4,7 @@ import { useState, useRef, useCallback } from "react"
 import { useToast } from "@/hooks/useToast"
 import { ApiErrorHandler } from "@/lib/api-error-handler"
 import { LoadingSpinner } from "@/components/LoadingSpinner"
-import { PhotoIcon, XMarkIcon } from "@heroicons/react/24/outline"
+// Removed heroicons dependency
 
 interface ImageUploadProps {
   siteId: string
@@ -84,8 +84,12 @@ export function ImageUpload({
 
       const result = await response.json()
       
-      setPreviewUrl(result.imageUrl)
-      onUploadSuccess(result.imageUrl)
+      if (!result.data?.imageUrl) {
+        throw new Error('업로드된 이미지 URL을 받을 수 없습니다')
+      }
+      
+      setPreviewUrl(result.data.imageUrl)
+      onUploadSuccess(result.data.imageUrl)
       showSuccess('업로드 완료', '이미지가 성공적으로 업로드되었습니다.')
     } catch (error) {
       console.error('Upload failed:', error)
@@ -199,7 +203,9 @@ export function ImageUpload({
                 }}
                 className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-colors"
               >
-                <XMarkIcon className="h-4 w-4" />
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
             <p className="mt-2 text-sm text-gray-600">
@@ -208,7 +214,9 @@ export function ImageUpload({
           </div>
         ) : (
           <div className="text-center">
-            <PhotoIcon className="mx-auto h-12 w-12 text-gray-400" />
+            <svg className="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
             <div className="mt-4">
               <p className="text-sm text-gray-600">
                 <span className="font-medium text-indigo-600">클릭하여 업로드</span>

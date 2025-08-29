@@ -46,7 +46,7 @@ class EmailService {
       },
     };
 
-    this.transporter = nodemailer.createTransporter(config);
+    this.transporter = nodemailer.createTransport(config);
   }
 
   async sendAdminInvitation(
@@ -274,3 +274,36 @@ ${data.invitationUrl}
 }
 
 export const emailService = new EmailService();
+
+// Generic sendEmail function
+export async function sendEmail(options: {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+}): Promise<boolean> {
+  if (!emailService['transporter']) {
+    console.error('Email transporter not configured');
+    return false;
+  }
+
+  try {
+    const mailOptions = {
+      from: `"${process.env.EMAIL_FROM_NAME || 'Q.Shop'}" <${process.env.EMAIL_USER}>`,
+      to: options.to,
+      subject: options.subject,
+      html: options.html,
+      text: options.text || options.html.replace(/<[^>]*>/g, ''), // Strip HTML for text version
+    };
+
+    const result = await emailService['transporter'].sendMail(mailOptions);
+    console.log('Email sent:', result.messageId);
+    return true;
+  } catch (error) {
+    console.error('Failed to send email:', error);
+    return false;
+  }
+}
+
+// Export sendAdminInvitation for backward compatibility
+export const sendAdminInvitation = emailService.sendAdminInvitation.bind(emailService);

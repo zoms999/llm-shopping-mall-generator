@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth-config';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
+import { triggerFooterUpdateOnBusinessInfoChange } from '@/lib/footer-auto-updater';
 
 // Zod schema for business information validation
 const businessInfoSchema = z.object({
@@ -64,6 +65,9 @@ async function updateFooterSection(siteId: string, businessInfo: any) {
       where: {
         page: { siteId },
         type: 'FOOTER'
+      },
+      include: {
+        page: true,
       }
     });
 
@@ -72,6 +76,7 @@ async function updateFooterSection(siteId: string, businessInfo: any) {
       const currentData = footerSection.data as any;
       const updatedData = {
         ...currentData,
+        companyName: businessInfo.companyName,
         businessInfo: {
           companyName: businessInfo.companyName,
           businessNumber: businessInfo.businessNumber,
@@ -79,18 +84,69 @@ async function updateFooterSection(siteId: string, businessInfo: any) {
           phone: businessInfo.phone,
           ecommerceNumber: businessInfo.ecommerceNumber,
           ceoName: businessInfo.ceoName,
-        }
+        },
+        showBusinessInfo: true,
+        showLegalNotices: true,
+        // 법적 고지사항 자동 생성
+        customLegalText: generateLegalNotice(businessInfo),
       };
 
       await prisma.section.update({
         where: { id: footerSection.id },
-        data: { data: updatedData }
+        data: { 
+          data: updatedData,
+        }
       });
+
+      console.log('Footer section updated successfully');
+    } else {
+      console.log('No footer section found, skipping footer update');
     }
   } catch (error) {
     console.error('Footer update error:', error);
     // Don't throw error here as business info should still be saved
   }
+}
+
+// Helper function to generate legal notice
+function generateLegalNotice(businessInfo: any): string {
+  const companyName = businessInfo.companyName || '본 사이트';
+  const businessNumber = businessInfo.businessNumber;
+  const ecommerceNumber = businessInfo.ecommerceNumber;
+  const ceoName = businessInfo.ceoName;
+  const address = businessInfo.address;
+
+  let notice = `${companyName}는 통신판매업자로서 소비자의 주문에 따라 상품을 직접 판매합니다. `;
+  notice += `상품의 주문, 배송, 환불 등에 관한 책임은 ${companyName}에 있습니다. `;
+
+  if (ceoName) {
+    notice += `대표자: ${ceoName} `;
+  }
+
+  if (businessNumber) {
+    const formatted = businessNumber.replace(/\D/g, '');
+    if (formatted.length === 10) {
+      notice += `사업자등록번호: ${formatted.slice(0, 3)}-${formatted.slice(3, 5)}-${formatted.slice(5)} `;
+    } else {
+      notice += `사업자등록번호: ${businessNumber} `;
+    }
+  }
+
+  if (ecommerceNumber) {
+    notice += `통신판매업신고번호: ${ecommerceNumber} `;
+  }
+
+  if (address) {
+    notice += `주소: ${address} `;
+  }
+
+  notice += `호스팅 서비스 제공: ${companyName} `;
+  notice += `고객센터: 평일 09:00~18:00 (주말 및 공휴일 휴무) `;
+  notice += `본 사이트의 모든 콘텐츠는 저작권법의 보호를 받으며, 무단 전재 및 복사를 금지합니다. `;
+  notice += `상품 등의 내용이 표시·광고 내용과 다르거나 계약내용과 다르게 이행된 경우 `;
+  notice += `상품 등을 공급받은 날부터 3개월 이내, 그 사실을 안 날 또는 알 수 있었던 날부터 30일 이내에 청약철회가 가능합니다.`;
+
+  return notice.trim();
 }
 
 export async function PATCH(
@@ -162,6 +218,12 @@ export async function PATCH(
       updatedAt: new Date().toISOString(),
     };
 
+    // 기존 사업자 정보 조회 (변경사항 비교용)
+    const currentSettings = await prisma.siteSettings.findUnique({
+      where: { siteId },
+      select: { businessInfo: true },
+    });
+
     // Update or create site settings with business info
     const updatedSettings = await prisma.siteSettings.upsert({
       where: { siteId },
@@ -180,8 +242,19 @@ export async function PATCH(
       }
     });
 
-    // Update footer section with business info
-    await updateFooterSection(siteId, businessInfo);
+    // 새로운 푸터 자동 업데이트 시스템 사용
+    try {
+      await triggerFooterUpdateOnBusinessInfoChange(
+        siteId,
+        businessInfo,
+        currentSettings?.businessInfo as any
+      );
+      console.log('푸터 자동 업데이트 트리거 완료');
+    } catch (updateError) {
+      console.error('푸터 자동 업데이트 오류:', updateError);
+      // 기존 푸터 업데이트 함수를 백업으로 사용
+      await updateFooterSection(siteId, businessInfo);
+    }
 
     return NextResponse.json({
       success: true,
